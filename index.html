@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CocoBill - Coconut & Oil Billing System</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- jsPDF CDN for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Chart.js CDN for sales charts (bonus feature) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+    </style>
+</head>
+<body>
+    <!-- HEADER -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">
+                🥥 <span>CocoBill</span>
+            </div>
+            <div class="shop-info" id="shop-header">
+                <h1 id="shop-name-display">CocoFresh Coconut Shop</h1>
+                <p id="shop-address-display">123 Coconut Street, Coimbatore, Tamil Nadu • +91 98765 43210</p>
+            </div>
+        </div>
+        
+        <div class="header-right">
+            <!-- Dark Mode Toggle -->
+            <button id="dark-toggle" class="icon-btn" title="Toggle Dark Mode" aria-label="Toggle dark mode">
+                🌙
+            </button>
+            
+            <!-- Shop Settings -->
+            <button id="shop-settings-btn" class="btn-secondary">
+                <span>⚙️</span> Shop Settings
+            </button>
+            
+            <!-- Current Date -->
+            <div id="current-date" class="date-display"></div>
+            
+            <!-- User -->
+            <div class="user-info">
+                <div class="avatar">👨‍💼</div>
+                <span>Senior Owner</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- SIDEBAR NAVIGATION -->
+        <nav class="sidebar">
+            <ul>
+                <li onclick="navigateTo('billing')" class="nav-item active" id="nav-billing">
+                    💰 Billing
+                </li>
+                <li onclick="navigateTo('products')" class="nav-item" id="nav-products">
+                    🥥 Products
+                </li>
+                <li onclick="navigateTo('bills')" class="nav-item" id="nav-bills">
+                    📋 Previous Bills
+                </li>
+                <li onclick="navigateTo('reports')" class="nav-item" id="nav-reports">
+                    📊 Sales Report
+                </li>
+            </ul>
+            
+            <div class="sidebar-footer">
+                <button onclick="exportData()" class="btn-secondary w-full mb-2">
+                    📤 Export JSON
+                </button>
+                <button onclick="clearAllData()" class="btn-danger w-full">
+                    🗑️ Clear All Data
+                </button>
+                <div class="version">v2.4.1 • Production Ready</div>
+            </div>
+        </nav>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+            
+            <!-- BILLING SECTION -->
+            <section id="billing-section" class="section active">
+                <h2 class="section-title">🧾 New Bill</h2>
+                
+                <div class="billing-grid">
+                    
+                    <!-- Customer Details -->
+                    <div class="card">
+                        <h3>Customer Details</h3>
+                        <div class="form-group">
+                            <label>Customer Name</label>
+                            <input type="text" id="customer-name" placeholder="Enter name" class="input">
+                        </div>
+                        <div class="form-group">
+                            <label>Mobile Number</label>
+                            <input type="tel" id="customer-mobile" placeholder="9876543210" maxlength="10" class="input">
+                        </div>
+                    </div>
+                    
+                    <!-- Product Cart -->
+                    <div class="card cart-section">
+                        <h3>Add Products</h3>
+                        
+                        <!-- Product Search & Add -->
+                        <div class="product-search">
+                            <input type="text" id="product-search-input" 
+                                   placeholder="Search coconut or oil..." 
+                                   onkeyup="if(event.key==='Enter') addProductFromSearch()">
+                            <div id="product-suggestions" class="suggestions-dropdown"></div>
+                            
+                            <div class="add-row">
+                                <select id="product-select" class="input"></select>
+                                <input type="number" id="quantity-input" min="1" value="1" class="input qty-input">
+                                <button onclick="addItemToCart()" class="btn-primary">+ Add</button>
+                            </div>
+                        </div>
+                        
+                        <!-- Cart Items Table -->
+                        <table class="cart-table" id="cart-table">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Qty</th>
+                                    <th>Rate</th>
+                                    <th>Amount</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="cart-body"></tbody>
+                        </table>
+                        
+                        <div class="cart-subtotal">
+                            <span>Subtotal</span>
+                            <span id="cart-subtotal">₹0.00</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Summary & Payment -->
+                    <div class="card summary-card">
+                        <h3>Bill Summary</h3>
+                        
+                        <div class="summary-row">
+                            <span>Subtotal</span>
+                            <span id="summary-subtotal">₹0.00</span>
+                        </div>
+                        
+                        <div class="discount-row">
+                            <div class="discount-type">
+                                <select id="discount-type" onchange="calculateDiscount()">
+                                    <option value="percentage">Percentage %</option>
+                                    <option value="fixed">Fixed Amount ₹</option>
+                                </select>
+                            </div>
+                            <input type="number" id="discount-value" value="0" min="0" step="0.01" 
+                                   oninput="calculateDiscount()" class="input discount-input">
+                            <span id="discount-amount-display">- ₹0.00</span>
+                        </div>
+                        
+                        <div class="final-total">
+                            <span>Final Total</span>
+                            <span id="final-total" class="total-amount">₹0.00</span>
+                        </div>
+                        
+                        <div class="payment-status">
+                            <label>Payment Status</label>
+                            <select id="payment-status" class="input">
+                                <option value="Paid">✅ Paid</option>
+                                <option value="Not Paid">⏳ Not Paid</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Action Buttons -->
+                        <div class="action-buttons">
+                            <button onclick="generateBill()" class="btn-primary btn-large" id="generate-btn">
+                                Generate Bill
+                            </button>
+                            <button onclick="clearCart()" class="btn-secondary">
+                                Clear Cart
+                            </button>
+                        </div>
+                        
+                        <!-- Keyboard Shortcuts Hint -->
+                        <div class="keyboard-hints">
+                            <small>💡 CTRL + B = Generate Bill</small>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- PRODUCTS MANAGEMENT SECTION -->
+            <section id="products-section" class="section">
+                <div class="section-header">
+                    <h2 class="section-title">🥥 Product Management</h2>
+                    <button onclick="showAddProductModal()" class="btn-primary">+ Add New Product</button>
+                </div>
+                
+                <div class="card">
+                    <table class="product-table" id="product-table">
+                        <thead>
+                            <tr>
+                                <th>Product Name</th>
+                                <th>Unit</th>
+                                <th>Price (₹)</th>
+                                <th>Stock</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="product-body"></tbody>
+                    </table>
+                </div>
+            </section>
+            
+            <!-- PREVIOUS BILLS SECTION -->
+            <section id="bills-section" class="section">
+                <div class="section-header">
+                    <h2 class="section-title">📋 Previous Bills</h2>
+                    <div class="search-bar">
+                        <input type="text" id="bill-search-mobile" placeholder="Search by mobile..." onkeyup="filterBills()">
+                        <input type="date" id="bill-search-date" oninput="filterBills()">
+                        <button onclick="filterBills()" class="btn-primary">Search</button>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <table class="bill-list-table" id="bill-list-table">
+                        <thead>
+                            <tr>
+                                <th>Bill No</th>
+                                <th>Date</th>
+                                <th>Customer</th>
+                                <th>Mobile</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bill-list-body"></tbody>
+                    </table>
+                </div>
+            </section>
+            
+            <!-- SALES REPORT SECTION -->
+            <section id="reports-section" class="section">
+                <h2 class="section-title">📊 Sales Report</h2>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">📦</div>
+                        <div>
+                            <p class="stat-label">Total Bills</p>
+                            <h3 id="total-bills">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">💰</div>
+                        <div>
+                            <p class="stat-label">Total Revenue</p>
+                            <h3 id="total-revenue">₹0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">✅</div>
+                        <div>
+                            <p class="stat-label">Paid Amount</p>
+                            <h3 id="paid-amount">₹0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">⏳</div>
+                        <div>
+                            <p class="stat-label">Pending Amount</p>
+                            <h3 id="pending-amount">₹0</h3>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Chart -->
+                <div class="card">
+                    <h3>Sales Trend (Last 7 Bills)</h3>
+                    <canvas id="sales-chart" width="800" height="300"></canvas>
+                </div>
+                
+                <div class="export-row">
+                    <button onclick="backupTransactions()" class="btn-secondary">📥 Backup Transactions</button>
+                    <button onclick="showMongoInstructions()" class="btn-secondary">☁️ MongoDB Sync (Optional)</button>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <!-- BILL PREVIEW MODAL -->
+    <div id="bill-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Invoice Preview</h2>
+                <span onclick="closeModal()" class="close">&times;</span>
+            </div>
+            
+            <div id="invoice-preview" class="invoice-printable">
+                <!-- Populated by JS -->
+            </div>
+            
+            <div class="modal-actions">
+                <button onclick="printBill()" class="btn-primary">🖨️ Print Bill</button>
+                <button onclick="downloadPDF()" class="btn-secondary">📄 Download PDF</button>
+                <button onclick="sendViaWhatsApp()" class="btn-success">📱 Send WhatsApp</button>
+                <button onclick="closeModal()" class="btn-secondary">Close</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ADD / EDIT PRODUCT MODAL -->
+    <div id="product-modal" class="modal">
+        <div class="modal-content small-modal">
+            <div class="modal-header">
+                <h2 id="modal-product-title">Add New Product</h2>
+                <span onclick="closeProductModal()" class="close">&times;</span>
+            </div>
+            
+            <input type="hidden" id="editing-product-id">
+            
+            <div class="form-group">
+                <label>Product Name</label>
+                <input type="text" id="modal-product-name" class="input">
+            </div>
+            <div class="form-group">
+                <label>Unit (pcs / bottle / kg)</label>
+                <input type="text" id="modal-product-unit" value="pcs" class="input">
+            </div>
+            <div class="form-group">
+                <label>Price (₹)</label>
+                <input type="number" id="modal-product-price" step="0.01" class="input">
+            </div>
+            <div class="form-group">
+                <label>Stock Quantity</label>
+                <input type="number" id="modal-product-stock" value="100" class="input">
+            </div>
+            
+            <div class="modal-actions">
+                <button onclick="saveProduct()" class="btn-primary">Save Product</button>
+                <button onclick="closeProductModal()" class="btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- SHOP SETTINGS MODAL -->
+    <div id="shop-modal" class="modal">
+        <div class="modal-content small-modal">
+            <div class="modal-header">
+                <h2>Shop Details</h2>
+                <span onclick="closeShopModal()" class="close">&times;</span>
+            </div>
+            
+            <div class="form-group">
+                <label>Shop Name</label>
+                <input type="text" id="shop-name" class="input">
+            </div>
+            <div class="form-group">
+                <label>Address</label>
+                <input type="text" id="shop-address" class="input">
+            </div>
+            <div class="form-group">
+                <label>Phone Number</label>
+                <input type="tel" id="shop-phone" class="input">
+            </div>
+            
+            <div class="modal-actions">
+                <button onclick="saveShopDetails()" class="btn-primary">Save Changes</button>
+                <button onclick="closeShopModal()" class="btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MongoDB Instructions Toast -->
+    <div id="mongo-toast" class="toast">
+        <strong>MongoDB Atlas Integration (Optional)</strong><br>
+        1. Create free MongoDB Atlas cluster<br>
+        2. Deploy a simple REST API (Node + Express)<br>
+        3. Replace the endpoint below and uncomment fetch in script.js<br><br>
+        <code id="mongo-endpoint-example">https://your-api.vercel.app/api/transactions</code>
+        <button onclick="this.parentElement.style.display='none'" class="btn-secondary">Got it</button>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
